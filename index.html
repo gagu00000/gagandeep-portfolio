@@ -1001,16 +1001,25 @@
     }
 
     .ai-slider {
+      --ai-card-basis: min(790px, 72%);
       display: flex;
       gap: 1.2rem;
       overflow-x: auto;
       overscroll-behavior-inline: contain;
-      padding: 0.1rem max(1px, calc((100vw - var(--container)) / 2)) 1rem 0;
+      padding: 0.1rem 0 1rem 0;
       scroll-behavior: smooth;
       scroll-snap-type: x mandatory;
       scrollbar-width: none;
       cursor: grab;
       touch-action: pan-y;
+    }
+
+    /* trailing track so the LAST card can still snap flush to the left edge;
+       sized from the card width itself, since a viewport-based value is only
+       large enough on very wide screens */
+    .ai-slider::after {
+      content: "";
+      flex: 0 0 calc(100% - var(--ai-card-basis));
     }
 
     .ai-slider::-webkit-scrollbar {
@@ -1025,7 +1034,7 @@
     }
 
     .ai-project {
-      flex: 0 0 min(790px, 72%);
+      flex: 0 0 var(--ai-card-basis);
       padding: 0;
       scroll-snap-align: start;
       cursor: pointer;
@@ -1119,7 +1128,7 @@
     .ai-github a:hover { text-decoration: underline; }
 
     @media (max-width: 860px) {
-      .ai-project { flex-basis: 86%; }
+      .ai-slider { --ai-card-basis: 86%; }
       .ai-slider-controls { margin-right: 2.5rem; }
     }
 
@@ -1129,7 +1138,7 @@
       .ai-slider-controls { gap: 0.45rem; }
       .ai-slider-count { min-width: 3.4rem; }
       .ai-slider-btn { width: 40px; height: 40px; }
-      .ai-project { flex-basis: 91%; }
+      .ai-slider { --ai-card-basis: 91%; }
       .ai-project-body { padding: 1.25rem; }
       .ai-project-preview { aspect-ratio: 16 / 10; }
     }
@@ -2990,6 +2999,7 @@
         var aiDragScroll = 0;
         var aiDragAxis = "";
         var aiDragStartIndex = 0;
+        var aiDragEndAt = 0;
 
         function aiClosestIndex() {
           var railLeft = aiSlider.getBoundingClientRect().left;
@@ -3078,7 +3088,9 @@
           } else {
             aiGoTo(aiClosestIndex());
           }
+          if (aiDragged) aiDragEndAt = performance.now();
           aiDragAxis = "";
+          aiDragged = false;
         }
 
         aiSlider.addEventListener("pointerup", aiEndDrag);
@@ -3086,11 +3098,14 @@
           aiDragged = true;
           aiEndDrag(e);
         });
+        // Swallow the click that a drag/swipe generates. Timestamped rather
+        // than a flag: a drag that never produces a click (pointer released
+        // off-target) would otherwise leave the flag set and eat the user's
+        // next real click.
         aiSlider.addEventListener("click", function (e) {
-          if (!aiDragged) return;
+          if (performance.now() - aiDragEndAt > 300) return;
           e.preventDefault();
           e.stopPropagation();
-          aiDragged = false;
         }, true);
 
         // A normal click anywhere on a card launches its app. The capture
