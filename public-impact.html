@@ -63,6 +63,31 @@
       scroll-behavior: smooth;
     }
 
+    /* Lenis drives the scroll position itself; CSS smooth scrolling fights it */
+    html.lenis {
+      scroll-behavior: auto;
+    }
+
+    /* Lenis recommended stylesheet (v1.3.30). The upstream
+       `.lenis.lenis-smooth iframe { pointer-events: none }` rule is omitted on
+       purpose — it would make embedded video players unclickable. */
+    html.lenis,
+    html.lenis body {
+      height: auto;
+    }
+
+    .lenis:not(.lenis-autoToggle).lenis-stopped {
+      overflow: clip;
+    }
+
+    .lenis [data-lenis-prevent],
+    .lenis [data-lenis-prevent-wheel],
+    .lenis [data-lenis-prevent-touch],
+    .lenis [data-lenis-prevent-vertical],
+    .lenis [data-lenis-prevent-horizontal] {
+      overscroll-behavior: contain;
+    }
+
     body {
       background: var(--bg);
       color: var(--text);
@@ -699,6 +724,10 @@
       </div>
     </section>
   </main>
+
+  <!-- Smooth scrolling (Lenis, vendored) — loaded before the page's own scripts -->
+  <script src="lenis.min.js"></script>
+  <script src="smooth-scroll.js"></script>
 
   <script>
     (function () {

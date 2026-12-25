@@ -108,7 +108,38 @@
 
     html {
       scroll-behavior: smooth;
+    }
+
+    /* Native CSS scroll-snap is the FALLBACK, used when Lenis is not driving
+       the scroll (touch devices, reduced motion, no JS). Lenis puts .lenis on
+       <html> and takes snapping over itself — the two cannot coexist. */
+    html:not(.lenis) {
       scroll-snap-type: y mandatory;
+    }
+
+    /* Lenis drives the scroll position itself; CSS smooth scrolling fights it */
+    html.lenis {
+      scroll-behavior: auto;
+    }
+
+    /* Lenis recommended stylesheet (v1.3.30). The upstream
+       `.lenis.lenis-smooth iframe { pointer-events: none }` rule is omitted on
+       purpose — it would make the embedded YouTube players unclickable. */
+    html.lenis,
+    html.lenis body {
+      height: auto;
+    }
+
+    .lenis:not(.lenis-autoToggle).lenis-stopped {
+      overflow: clip;
+    }
+
+    .lenis [data-lenis-prevent],
+    .lenis [data-lenis-prevent-wheel],
+    .lenis [data-lenis-prevent-touch],
+    .lenis [data-lenis-prevent-vertical],
+    .lenis [data-lenis-prevent-horizontal] {
+      overscroll-behavior: contain;
     }
 
     body {
@@ -2123,7 +2154,7 @@
     }
 
     @media (max-width: 860px) {
-      html {
+      html:not(.lenis) {
         scroll-snap-type: y proximity;
       }
 
@@ -2430,7 +2461,8 @@
               <button class="ai-slider-btn" id="aiSliderNext" type="button" aria-label="Next AI project">→</button>
             </div>
           </div>
-          <div class="ai-slider" id="aiSlider" tabindex="0" aria-label="AI projects carousel">
+          <div class="ai-slider" id="aiSlider" tabindex="0" aria-label="AI projects carousel"
+            data-lenis-prevent-horizontal>
             <article class="card ai-project">
               <div class="ai-project-preview">
                 <img src="img/projects/churn-dashboard.png" alt="Churn Analytics dashboard interface" loading="lazy" decoding="async" draggable="false" />
@@ -2791,6 +2823,12 @@
     </section>
 
   </main>
+
+  <!-- Smooth scrolling (Lenis, vendored) — loaded before the page's own
+       scripts so its rAF tick updates scroll before anything reads scrollY -->
+  <script src="lenis.min.js"></script>
+  <script src="lenis-snap.min.js"></script>
+  <script src="smooth-scroll.js"></script>
 
   <!-- Instagram-style story viewer -->
   <div class="story-viewer" id="storyViewer" role="dialog" aria-modal="true" aria-label="Gagandeep's story" hidden>
@@ -3460,10 +3498,11 @@
           inertSiblings.forEach(function (el) { el.inert = true; });
           requestAnimationFrame(function () { storyViewer.classList.add("open"); });
           document.documentElement.style.overflow = "hidden";
+          if (window.__lenis) window.__lenis.stop();
           storyGoTo(0);
           storyPlaying = !reducedMotion;
           if (!reducedMotion && !storyRaf) { storyLastT = 0; storyRaf = requestAnimationFrame(storyFrame); }
-          storyCloseBtn.focus();
+          storyCloseBtn.focus({ preventScroll: true });
         }
 
         function storyClose() {
@@ -3471,10 +3510,13 @@
           storyPlaying = false;
           if (storyRaf) { cancelAnimationFrame(storyRaf); storyRaf = 0; }
           document.documentElement.style.overflow = "";
+          if (window.__lenis) window.__lenis.start();
           inertSiblings.forEach(function (el) { el.inert = false; });
           inertSiblings = [];
           setTimeout(function () { storyViewer.hidden = true; }, 260);
-          storyOpenBtn.focus();
+          // preventScroll: focusing this hero button would otherwise scroll
+          // the page back to the top when the story is closed
+          storyOpenBtn.focus({ preventScroll: true });
         }
 
         storyOpenBtn.addEventListener("click", storyOpen);
@@ -3483,6 +3525,9 @@
 
         // story CTAs that point at a section of this page should close the
         // viewer first, otherwise the page scrolls behind the open overlay
+        // This listener is inside storyStage, so it runs before the global
+        // anchor handler in smooth-scroll.js — the viewer is closed (which
+        // restarts Lenis) before that handler scrolls the page.
         storyStage.addEventListener("click", function (e) {
           var a = e.target.closest("a");
           if (a && (a.getAttribute("href") || "").charAt(0) === "#") storyClose();
